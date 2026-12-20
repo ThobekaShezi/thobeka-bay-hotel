@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Thobeka Bay Hotel | Book Your Stay</title>
+<script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;background:#f6f1ea;color:#1d2733}
+header{background:#123332;color:white;padding:28px 20px;text-align:center}
+header h1{margin:0;font-size:34px}header p{color:#f2c879}
+main{max-width:1000px;margin:auto;padding:20px}
+.rooms{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+.card,.panel{background:white;border-radius:16px;padding:18px;box-shadow:0 4px 18px rgba(0,0,0,.08)}
+.card img{width:100%;height:180px;object-fit:cover;border-radius:12px;margin-bottom:12px}
+.hero{width:100%;height:260px;object-fit:cover;border-radius:16px;margin-bottom:20px}
+.price{font-size:24px;font-weight:bold;color:#0f766e}
+button{background:#0f766e;color:white;border:0;padding:12px 18px;border-radius:10px;font-weight:bold;cursor:pointer;width:100%}
+button.cancel{background:#b91c1c;width:auto;padding:8px 12px}
+input,select{width:100%;padding:12px;margin:6px 0 14px;border:1px solid #ccc;border-radius:10px}
+label{font-weight:bold}.badge{padding:4px 10px;border-radius:20px;color:white;font-size:13px}
+.confirmed{background:#15803d}.cancelled{background:#b91c1c}
+.booking{border-bottom:1px solid #eee;padding:14px 0}
+#message{font-weight:bold;color:#0f766e}
+</style>
+</head>
+<body>
+<header><h1>Thobeka Bay Hotel</h1><p>Durban beachfront stays, booked in minutes</p></header>
+<main>
+<img class="hero" src="https://images.unsplash.com/photo-1566073771259-6a8506099945?w=1200" alt="Thobeka Bay Hotel">
+<h2>Choose your room</h2>
+<section class="rooms" id="rooms"></section>
+
+<section class="panel" style="margin-top:24px">
+<h2>Book now</h2>
+<form id="bookingForm">
+<label>Your name</label><input id="name" required placeholder="Your full name">
+<label>Your email</label><input id="email" type="email" required placeholder="you@gmail.com">
+<label>Phone / WhatsApp</label><input id="phone" required placeholder="071 234 5678">
+<label>Room</label><select id="room"></select>
+<label>Check-in</label><input type="date" id="checkIn" required>
+<label>Check-out</label><input type="date" id="checkOut" required>
+<label>Guests</label>
+<select id="guests"><option>1</option><option selected>2</option><option>3</option><option>4</option></select>
+<label>Add food / extras</label><br>
+<label style="font-weight:normal"><input type="checkbox" class="extra" value="Breakfast|180" style="width:auto"> Breakfast - R180</label><br>
+<label style="font-weight:normal"><input type="checkbox" class="extra" value="Dinner|320" style="width:auto"> Dinner - R320</label><br>
+<label style="font-weight:normal"><input type="checkbox" class="extra" value="Airport shuttle|450" style="width:auto"> Airport shuttle - R450</label>
+<br><br><p id="total"></p>
+<button>Confirm booking</button><p id="message"></p>
+</form>
+</section>
+
+<section class="panel" style="margin-top:24px">
+<h2>My bookings</h2><div id="myBookings"></div>
+</section>
+</main>
+
+<script>
+// ===== EMAILJS API: REPLACE THESE 4 LATER =====
+const EMAILJS_PUBLIC_KEY = "YOUR_PUBLIC_KEY";
+const EMAILJS_SERVICE_ID = "YOUR_SERVICE_ID";
+const TEMPLATE_CONFIRMED = "YOUR_CONFIRMED_TEMPLATE_ID";
+const TEMPLATE_CANCELLED = "YOUR_CANCELLED_TEMPLATE_ID";
+// =============================================
+
+if(window.emailjs && !EMAILJS_PUBLIC_KEY.includes("YOUR_")){
+  emailjs.init({publicKey: EMAILJS_PUBLIC_KEY});
+}
+async function sendEmail(templateId, booking){
+  if(!window.emailjs || EMAILJS_PUBLIC_KEY.includes("YOUR_")) return;
+  try{
+    await emailjs.send(EMAILJS_SERVICE_ID, templateId, {
+      to_email: booking.email, guest_name: booking.name,
+      booking_ref: booking.id, room_name: booking.roomName,
+      check_in: booking.checkIn, check_out: booking.checkOut,
+      guests: booking.guests,
+      extras: booking.extras.length ? booking.extras.map(e=>e.name).join(", ") : "None",
+      total: "R" + booking.total.toLocaleString("en-ZA"), status: booking.status
+    });
+  }catch(err){ console.error("Email failed", err); }
+}
+
+const rooms=[
+{id:1,name:"Standard Room",price:950,desc:"Queen bed, Wi-Fi, TV, city view. Max 2 guests.",img:"https://images.unsplash.com/photo-1611892440504-42a792e24d32?w=800"},
+{id:2,name:"Sea View Room",price:1450,desc:"King bed, balcony, ocean view. Max 2 guests.",img:"https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?w=800"},
+{id:3,name:"Family Suite",price:2200,desc:"2 bedrooms, lounge, kitchenette. Max 4 guests.",img:"https://images.unsplash.com/photo-1590490360182-c33d57733427?w=800"}
+];
+let bookings=JSON.parse(localStorage.getItem("thobekaBayBookings")||"[]");
+const $=id=>document.getElementById(id);
+const rand=n=>"R"+n.toLocaleString("en-ZA");
+
+$("rooms").innerHTML=rooms.map(r=>`
+<article class="card"><img src="${r.img}" alt="${r.name}">
+<h3>${r.name}</h3><p>${r.desc}</p>
+<p class="price">${rand(r.price)} <small>/ night</small></p>
+<button onclick="selectRoom(${r.id})">Select this room</button></article>`).join("");
+$("room").innerHTML=rooms.map(r=>`<option value="${r.id}">${r.name} - ${rand(r.price)}/night</option>`).join("");
+
+function selectRoom(id){$("room").value=id;calc();}
+function nights(){return Math.round((new Date($("checkOut").value)-new Date($("checkIn").value))/86400000);}
+function extras(){return [...document.querySelectorAll(".extra:checked")].map(x=>{const[name,price]=x.value.split("|");return{name,price:+price};});}
+function calc(){
+ const room=rooms.find(r=>r.id==$("room").value), n=nights();
+ if(!n||n<1){$("total").textContent="Select valid dates to see total in Rands.";return 0;}
+ const total=(room.price*n)+extras().reduce((s,e)=>s+e.price,0);
+ $("total").textContent=`${n} night(s) in ${room.name} = ${rand(total)}`;return total;
+}
+document.querySelectorAll("input,select").forEach(el=>el.addEventListener("change",calc));
+function overlaps(roomId,a,b){return bookings.some(x=>x.roomId==roomId&&x.status==="CONFIRMED"&&a<x.checkOut&&b>x.checkIn);}
+
+$("bookingForm").onsubmit=async e=>{
+ e.preventDefault();
+ const roomId=+$("room").value,checkIn=$("checkIn").value,checkOut=$("checkOut").value;
+ if(nights()<1){$("message").textContent="Check-out must be after check-in.";return;}
+ if(overlaps(roomId,checkIn,checkOut)){$("message").textContent="Sorry, that room is already booked for those dates.";return;}
+ const booking={
+  id:"TBH-"+Date.now().toString().slice(-6),
+  name:$("name").value,email:$("email").value,phone:$("phone").value,
+  roomId,roomName:rooms.find(r=>r.id==roomId).name,
+  checkIn,checkOut,guests:$("guests").value,
+  extras:extras(),total:calc(),status:"CONFIRMED"
+ };
+ bookings.push(booking);save();render();
+ $("message").textContent=`Booking confirmed! Ref: ${booking.id} | Total: ${rand(booking.total)}`;
+ await sendEmail(TEMPLATE_CONFIRMED,booking);
+ e.target.reset();calc();
+};
+
+async function cancelBooking(id){
+ let cancelled=null;
+ bookings=bookings.map(b=>{
+   if(b.id===id){cancelled={...b,status:"CANCELLED"};return cancelled;}
+   return b;
+ });
+ save();render();
+ if(cancelled) await sendEmail(TEMPLATE_CANCELLED,cancelled);
+ alert("Booking cancelled.");
+}
+function save(){localStorage.setItem("thobekaBayBookings",JSON.stringify(bookings));}
+function render(){
+ $("myBookings").innerHTML=bookings.length?bookings.slice().reverse().map(b=>`
+ <div class="booking"><strong>${b.roomName}</strong>
+ <span class="badge ${b.status.toLowerCase()}">${b.status}</span><br>
+ Ref: ${b.id} | ${b.name} | ${b.email}<br>
+ ${b.checkIn} to ${b.checkOut} | ${b.guests} guest(s) | Total: ${rand(b.total)}<br>
+ Extras: ${b.extras.length?b.extras.map(e=>e.name).join(", "):"None"}<br><br>
+ ${b.status==="CONFIRMED"?`<button class="cancel" onclick="cancelBooking('${b.id}')">Cancel booking</button>`:""}
+ </div>`).join(""):"<p>No bookings yet.</p>";
+}
+render();calc();
+</script>
+</body>
+</html>
+<!-- publish Thobeka Bay Hotel with photos and Rands -->
